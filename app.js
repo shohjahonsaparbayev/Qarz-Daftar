@@ -5,8 +5,6 @@ const SETTINGS_KEY = 'qd_sub_settings_v5';
 const PAY_REQ_KEY = 'qd_sub_pay_requests_v5';
 const THEME_KEY = 'qd_theme_v1';
 
-const ADMIN_LOGIN = 'shohjahonsaparbayev77@gmail.com';
-const ADMIN_PASS = 'shohjahon19032012';
 const DEMO_LOGIN = 'demo';
 const DEMO_PASS = '123';
 const OTP_TTL_SECONDS = 180;
