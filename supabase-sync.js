@@ -1,6 +1,6 @@
 (function () {
      const SUPABASE_URL = 'https://ichuamzpsmdxgrvlbnaz.supabase.co';
-     const SUPABASE_ANON_KEY = 'sb_publishable_uW7lOa0waATj6CEnH7Ckng_86mRhzY7';
+     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImljaHVhbXpwc21keGdydmxibmF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzIwNjIsImV4cCI6MjExMTU0ODA2Mn0.RabKFA2npGbkroBKIpzagPt8x29N43wKi3tj3kUEfrY';
 
      if (!window.supabase) {
           console.error('Supabase SDK yuklanmagan! index.html ni tekshiring.');
