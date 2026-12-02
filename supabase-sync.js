@@ -1,14 +1,13 @@
 (function () {
      const SUPABASE_URL = 'https://ichuamzpsmdxggrvlbnaz.supabase.co';
-     const SUPABASE_ANON_KEY = 'sb_publishable_uW7lOa0waATj6CEnH7Ckng_86mRhzY7';
+     const SUPABASE_ANON_KEY = 'sb_publishable_uW7l0a0waATj6CenH7Ckng_86mRhzY7';
 
-     if (!window.supabase || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.startsWith('YOUR_')) {
+     if (!window.supabase) {
+          console.error('Supabase SDK yuklanmagan! index.html ni tekshiring.');
           return;
      }
 
      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-     let cloudUsersCache = [];
-     let cloudDebtsCache = [];
 
      function toDbUser(u) {
           return {
@@ -84,63 +83,131 @@
 
      async function refreshCloudUsers() {
           const { data, error } = await sb.from('app_users').select('*');
-          if (error) return;
-          cloudUsersCache = (data || []).map(fromDbUser);
-          localStorage.setItem(USERS_KEY, JSON.stringify(cloudUsersCache));
+          if (error) {
+               console.error('Supabase app_users read error:', error);
+               return getUsers();
+          }
+          const cloudList = (data || []).map(fromDbUser);
+          const localList = getUsers();
+          const mergedMap = new Map();
+          localList.forEach(u => mergedMap.set(normalizeLogin(u.username), u));
+          cloudList.forEach(u => mergedMap.set(normalizeLogin(u.username), u));
+          const merged = Array.from(mergedMap.values());
+          localStorage.setItem(USERS_KEY, JSON.stringify(merged));
+          return merged;
+     }
+
+     async function syncUsersToCloud(users) {
+          const rows = (users || [])
+               .filter(u => normalizeLogin(u.username) !== DEMO_LOGIN)
+               .map(toDbUser);
+          if (!rows.length) return;
+          const { error } = await sb.from('app_users').upsert(rows, { onConflict: 'username' });
+          if (error) {
+               console.error('Supabase app_users write error:', error);
+               showToast('Baza xatosi (user): ' + error.message);
+          }
      }
 
      async function refreshCloudDebts(username) {
-          if (!username) return;
+          if (!username) return [];
           const norm = normalizeLogin(username);
-          if (norm === DEMO_LOGIN) return;
+          if (norm === DEMO_LOGIN) return [];
           const { data, error } = await sb.from('debts').select('*').eq('owner_username', norm);
-          if (error) return;
-          cloudDebtsCache = (data || []).map(fromDbDebt);
-          localStorage.setItem(`qd_debts_${norm}`, JSON.stringify(cloudDebtsCache));
+          if (error) {
+               console.error('Supabase debts read error:', error);
+               return JSON.parse(localStorage.getItem(`qd_debts_${norm}`) || '[]');
+          }
+          const list = (data || []).map(fromDbDebt);
+          localStorage.setItem(`qd_debts_${norm}`, JSON.stringify(list));
+          return list;
+     }
+
+     async function syncDebtsToCloud(username, debts) {
+          const norm = normalizeLogin(username);
+          if (!norm || norm === DEMO_LOGIN) return;
+
+          const currentUserObj = getUsers().find(u => normalizeLogin(u.username) === norm);
+          if (currentUserObj) {
+               await sb.from('app_users').upsert(toDbUser(currentUserObj), { onConflict: 'username' });
+          }
+
+          const rows = (debts || []).map(d => toDbDebt(d, norm));
+          const { data: existing, error: selErr } = await sb
+               .from('debts')
+               .select('id')
+               .eq('owner_username', norm);
+
+          if (selErr) {
+               console.error('Supabase debts select error:', selErr);
+               return;
+          }
+
+          const keepIds = new Set(rows.map(r => r.id));
+          const toDelete = (existing || []).map(r => String(r.id)).filter(id => !keepIds.has(id));
+
+          if (toDelete.length) {
+               await sb.from('debts').delete().in('id', toDelete);
+          }
+          if (rows.length) {
+               const { error: upErr } = await sb.from('debts').upsert(rows, { onConflict: 'id' });
+               if (upErr) {
+                    console.error('Supabase debts write error:', upErr);
+                    showToast('Baza xatosi (qarz): ' + upErr.message);
+               }
+          }
      }
 
      const origSaveUsers = window.saveUsers;
      window.saveUsers = function (users) {
           origSaveUsers(users);
-          const rows = (users || []).filter(u => normalizeLogin(u.username) !== DEMO_LOGIN).map(toDbUser);
-          if (rows.length) {
-               sb.from('app_users').upsert(rows, { onConflict: 'username' }).then(() => {});
-          }
+          syncUsersToCloud(users);
      };
 
      const origSaveDebts = window.saveDebts;
      window.saveDebts = function (debts) {
           origSaveDebts(debts);
-          if (!currentUser || isDemoUser(currentUser)) return;
-          const norm = normalizeLogin(currentUser.username);
-          cloudDebtsCache = debts;
-          const rows = (debts || []).map(d => toDbDebt(d, norm));
-          sb.from('debts').select('id').eq('owner_username', norm).then(({ data: existing }) => {
-               const keepIds = new Set(rows.map(r => r.id));
-               const toDelete = (existing || []).map(r => String(r.id)).filter(id => !keepIds.has(id));
-               const ops = [];
-               if (toDelete.length) ops.push(sb.from('debts').delete().in('id', toDelete));
-               if (rows.length) ops.push(sb.from('debts').upsert(rows, { onConflict: 'id' }));
-               Promise.all(ops).catch(() => {});
-          });
+          if (currentUser && !isDemoUser(currentUser)) {
+               syncDebtsToCloud(currentUser.username, debts);
+          }
+     };
+
+     window.handleLogin = async function (e) {
+          if (e && e.preventDefault) e.preventDefault();
+          const username = normalizeLogin(document.getElementById('loginUsername').value);
+          const password = document.getElementById('loginPassword').value;
+          const remember = document.getElementById('rememberMe').checked;
+
+          const users = await refreshCloudUsers();
+          const user = users.find(u => normalizeLogin(u.username) === username && u.password === password);
+          if (!user) {
+               showToast("Login yoki parol noto'g'ri!");
+               return;
+          }
+          await refreshCloudDebts(user.username);
+          completeLogin(user, remember);
      };
 
      const origEnterApp = window.enterApp;
      window.enterApp = async function (user) {
-          origEnterApp(user);
           if (user && !isDemoUser(user)) {
                await refreshCloudDebts(user.username);
-               updateBadges();
-               renderPage();
           }
+          origEnterApp(user);
+          updateBadges();
+          renderPage();
      };
 
      window.addEventListener('DOMContentLoaded', async () => {
+          await syncUsersToCloud(getUsers());
           await refreshCloudUsers();
           const session = JSON.parse(localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) || 'null');
           if (session && session.username && !currentUser) {
                const found = getUsers().find(u => normalizeLogin(u.username) === normalizeLogin(session.username));
-               if (found) routeAfterAuth(found);
+               if (found) {
+                    await refreshCloudDebts(found.username);
+                    routeAfterAuth(found);
+               }
           }
      });
 })();
