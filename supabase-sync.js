@@ -1,6 +1,6 @@
 (function () {
      const SUPABASE_URL = 'https://ichuamzpsmdxggrvlbnaz.supabase.co';
-     const SUPABASE_ANON_KEY = 'YOUR_PUBLISHABLE_OR_ANON_KEY';
+     const SUPABASE_ANON_KEY = 'sb_publishable_uW7lOa0waATj6CEnH7Ckng_86mRhzY7';
 
      if (!window.supabase || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.startsWith('YOUR_')) {
           return;
