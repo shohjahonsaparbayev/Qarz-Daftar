@@ -31,7 +31,9 @@ function normalizeLogin(val) {
 function isDemoUser(user) {
      return !!user && normalizeLogin(user.username) === DEMO_LOGIN;
 }
-
+function isAdminUser(user) {
+     return !!(user && String(user.role || '').toLowerCase() === 'admin');
+}
 function getUserPlan(user) {
      if (!user) return 'free';
      if (user.role === 'admin') return 'admin';
@@ -207,35 +209,9 @@ function getDemoInitialSnapshot() {
 }
 
 function seedDefaultAccountsAndSettings() {
+     function seedDefaultAccountsAndSettings() {
      const users = getUsers();
-     const normalizedAdmin = normalizeLogin(ADMIN_LOGIN);
      let changed = false;
-
-     let adminUser = users.find(u => u.role === 'admin' || normalizeLogin(u.username) === normalizedAdmin);
-     if (!adminUser) {
-          users.unshift({
-               fullName: 'Tizim Egasi (Super Admin)',
-               email: normalizedAdmin,
-               phone: '+998 90 000 00 01',
-               username: normalizedAdmin,
-               password: ADMIN_PASS,
-               role: 'admin',
-               plan: 'admin',
-               subExpiresAt: '2099-12-31'
-          });
-          changed = true;
-     } else if (
-          normalizeLogin(adminUser.username) !== normalizedAdmin ||
-          adminUser.password !== ADMIN_PASS ||
-          adminUser.role !== 'admin'
-     ) {
-          adminUser.username = normalizedAdmin;
-          adminUser.password = ADMIN_PASS;
-          adminUser.role = 'admin';
-          adminUser.plan = 'admin';
-          adminUser.subExpiresAt = '2099-12-31';
-          changed = true;
-     }
 
      let demoUser = users.find(u => normalizeLogin(u.username) === DEMO_LOGIN);
      if (!demoUser) {
@@ -260,7 +236,8 @@ function seedDefaultAccountsAndSettings() {
      }
 
      localStorage.removeItem(`qd_debts_${DEMO_LOGIN}`);
-     seedDemoDebtsIfEmpty(normalizedAdmin);
+     seedDemoDebtsIfEmpty(DEMO_LOGIN);
+}
 }
 
 function isSubscriptionActive(user) {
