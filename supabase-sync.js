@@ -1,6 +1,6 @@
 (function () {
-     const SUPABASE_URL = 'https://ichuamzpsmdxggrvlbnaz.supabase.co';
-     const SUPABASE_ANON_KEY = 'sb_publishable_uW7l0a0waATj6CenH7Ckng_86mRhzY7';
+     const SUPABASE_URL = 'https://ichuamzpsmdxgrvlbnaz.supabase.co';
+     const SUPABASE_ANON_KEY = 'sb_publishable_uW7lOa0waATj6CEnH7Ckng_86mRhzY7';
 
      if (!window.supabase) {
           console.error('Supabase SDK yuklanmagan! index.html ni tekshiring.');
